@@ -1,0 +1,9 @@
+{
+  "layout": {
+    "theme": "dark",
+    "cards": 68,
+    "cols": 3,
+    "text": "rgb(236, 236, 241)",
+    "surface": "rgb(23, 24, 28)"
+  }
+}

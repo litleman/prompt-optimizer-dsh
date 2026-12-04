@@ -1,0 +1,21 @@
+{
+  "name": "prompt-optimizer-dsh",
+  "version": "2.18.0-dsh.1",
+  "private": true,
+  "description": "Prompt Optimizer (linshenkx/prompt-optimizer) repackaged as a DeepSeek Harness plugin: right-click optimize the composer text and a template library page.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@10.6.1",
+  "engines": {
+    "node": ">=20",
+    "npm": "Please use pnpm instead of npm",
+    "yarn": "Please use pnpm instead of yarn"
+  },
+  "scripts": {
+    "build": "pnpm build:core && pnpm build:plugin",
+    "build:core": "pnpm --filter @prompt-optimizer/core build",
+    "build:plugin": "pnpm --filter @dsh-local/view-prompt-optimizer build",
+    "test": "pnpm --filter @dsh-local/view-prompt-optimizer test",
+    "test:render": "pnpm --filter @dsh-local/view-prompt-optimizer test:render"
+  }
+}

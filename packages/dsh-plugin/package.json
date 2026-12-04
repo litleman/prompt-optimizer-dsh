@@ -1,0 +1,41 @@
+{
+  "name": "@dsh-local/view-prompt-optimizer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js"
+  },
+  "files": [
+    "dist",
+    "cordis.patch.yml",
+    "README.md",
+    "PORTABILITY.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/routes.mjs && node test/page.mjs && node test/portability.mjs",
+    "test:render": "node tools/visual/visual.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "js-yaml": "4.3.2"
+  }
+}

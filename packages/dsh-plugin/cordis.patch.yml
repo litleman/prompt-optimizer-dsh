@@ -1,0 +1,3 @@
+- insert:
+    - id: "@dsh-local/view-prompt-optimizer:prompt-optimizer"
+      name: "@dsh-local/view-prompt-optimizer"

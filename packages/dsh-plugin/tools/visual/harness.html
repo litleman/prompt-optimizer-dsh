@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>prompt-optimizer page harness</title>
+<style id="host-tokens">:root{/*TOKENS*/}</style>
+<style>
+  html, body { margin: 0; height: 100%; background: var(--dsw-alias-bg-base); }
+  #root { height: 100%; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  // 迷你 React：createElement / useState / useEffect(带依赖比较) + 重渲染。
+  // 只够跑这个页面做视觉验证，不是通用实现：每次重渲染整棵树重建。
+  (function () {
+    let slots = [];
+    let cursor = 0;
+    let pendingEffects = [];
+    let scheduled = false;
+    let comp = null;
+    let root = null;
+
+    function createElement(type, props, ...children) {
+      return { type, props: props || {}, children: children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false) };
+    }
+
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      Promise.resolve().then(() => {
+        scheduled = false;
+        render();
+      });
+    }
+
+    function useState(init) {
+      const index = cursor++;
+      if (!slots[index] || slots[index].type !== 'state') slots[index] = { type: 'state', value: typeof init === 'function' ? init() : init };
+      const slot = slots[index];
+      const set = (value) => {
+        slot.value = typeof value === 'function' ? value(slot.value) : value;
+        schedule();
+      };
+      return [slot.value, set];
+    }
+
+    function useEffect(fn, deps) {
+      const index = cursor++;
+      const previous = slots[index] && slots[index].type === 'effect' ? slots[index] : null;
+      const nextDeps = deps === undefined ? null : deps;
+      const changed = !previous || !nextDeps || !previous.deps || nextDeps.length !== previous.deps.length || nextDeps.some((dep, i) => dep !== previous.deps[i]);
+      if (!changed) {
+        slots[index] = previous;
+        return;
+      }
+      slots[index] = { type: 'effect', deps: nextDeps };
+      pendingEffects.push({ index, fn });
+    }
+
+    function toDom(node) {
+      if (node === null || node === undefined || node === false || node === true) return null;
+      if (typeof node === 'string' || typeof node === 'number') return document.createTextNode(String(node));
+      if (Array.isArray(node)) {
+        const frag = document.createDocumentFragment();
+        node.forEach((child) => {
+          const d = toDom(child);
+          if (d) frag.appendChild(d);
+        });
+        return frag;
+      }
+      const { type, props, children } = node;
+      if (typeof type === 'function') return toDom(type(Object.assign({}, props, { children })));
+      const el = document.createElement(type);
+      let pendingValue = null;
+      Object.keys(props || {}).forEach((key) => {
+        if (key === 'children' || key === 'key') return;
+        const value = props[key];
+        if (key === 'style' && value && typeof value === 'object') {
+          Object.assign(el.style, value);
+          return;
+        }
+        if (key === 'className') {
+          el.className = value;
+          return;
+        }
+        if (key === 'value' && /^(TEXTAREA|SELECT|INPUT)$/.test(el.tagName)) {
+          pendingValue = value; // select 的 option 还没挂上，先记着
+          return;
+        }
+        if (/^on[A-Z]/.test(key) && typeof value === 'function') {
+          el.addEventListener(key.slice(2).toLowerCase(), value);
+          return;
+        }
+        if (value === false || value === null || value === undefined) return;
+        el.setAttribute(key, value === true ? '' : value);
+      });
+      (children || []).forEach((child) => {
+        const d = toDom(child);
+        if (d) el.appendChild(d);
+      });
+      if (pendingValue !== null) el.value = pendingValue;
+      return el;
+    }
+
+    function render() {
+      cursor = 0;
+      pendingEffects = [];
+      const tree = comp();
+      root.replaceChildren(toDom(tree));
+      pendingEffects.forEach(({ index, fn }) => {
+        const cleanup = fn();
+        if (typeof cleanup === 'function') slots[index].cleanup = cleanup;
+      });
+    }
+
+    window.React = { createElement, useState, useEffect };
+    window.__ModuleLoader__ = {
+      load(def) {
+        window.__SPEC = def.factory((name) => {
+          if (name === 'react') return window.React;
+          throw new Error('unknown module ' + name);
+        });
+      },
+    };
+    window.__BOOT = function () {
+      root = document.getElementById('root');
+      const ctx = {
+        slots: {
+          inject: (name, cb) => cb(),
+          register: (desc, fn) => {
+            if (desc && desc.name === 'main') window.__PAGE = fn;
+          },
+        },
+      };
+      window.__SPEC.apply(ctx);
+      comp = window.__PAGE;
+      slots = [];
+      render();
+      window.__READY = true;
+    };
+  })();
+</script>
+<script src="/dist/client.js"></script>
+<script>window.__BOOT();</script>
+<script>
+  function menuProbe() {
+    const probeTa = () => {
+      const ta = document.createElement('textarea');
+      ta.value = '把这段话改得具体一点，加量化标准';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.setSelectionRange(0, 5);
+      document.dispatchEvent(new Event('selectionchange'));
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 });
+      ta.dispatchEvent(ev);
+      const menu = document.querySelector('.pm-menu');
+      const out = { hasMenu: Boolean(menu), text: menu ? menu.textContent.trim() : '', prevented: ev.defaultPrevented };
+      document.body.removeChild(ta);
+      return out;
+    };
+    const probeCe = () => {
+      const ce = document.createElement('div');
+      ce.setAttribute('contenteditable', 'true');
+      ce.textContent = '帮我把这句话改写成可执行步骤';
+      document.body.appendChild(ce);
+      ce.focus();
+      const range = document.createRange();
+      range.selectNodeContents(ce);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 320, clientY: 320 });
+      ce.dispatchEvent(ev);
+      const menu = document.querySelector('.pm-menu');
+      const out = { hasMenu: Boolean(menu), text: menu ? menu.textContent.trim() : '', prevented: ev.defaultPrevented };
+      const menuNode = document.querySelector('.pm-menu');
+      if (menuNode && menuNode.remove) menuNode.remove();
+      document.body.removeChild(ce);
+      return out;
+    };
+    if (location.search.indexOf('menuprobe') >= 0) {
+      setTimeout(() => {
+        const textarea = probeTa();
+        if (document.querySelector('.pm-menu')) document.querySelector('.pm-menu').remove();
+        const ce = probeCe();
+        window.__MENU_PROBE = { textarea, ce };
+      }, 600);
+    }
+  }
+  menuProbe();
+</script></body>
+</html>
